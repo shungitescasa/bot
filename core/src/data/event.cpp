@@ -10,6 +10,17 @@
 #include "core/externalapi/twitch.hpp"
 
 namespace bot::data {
+  std::string between(const std::string &s, const std::string &after,
+                      const std::string &before = "") {
+    size_t start = s.find(after);
+    start = start == std::string::npos ? 0 : start + after.size();
+
+    size_t end = before.empty() ? std::string::npos : s.find(before, start);
+    if (end == std::string::npos) return s.substr(start);
+
+    return s.substr(start, end - start);
+  }
+
   Event::Event(const DatabaseRow &row) {
     this->id = std::stoi(row.at("id"));
     this->is_massping = std::stoi(row.at("is_massping"));
@@ -28,18 +39,21 @@ namespace bot::data {
     // Twitch Livestreams
     if (type.starts_with("twitch.") || type.starts_with("kick.")) {
       ss << "⚡";
-      int new_value = msg.find("{new}");
+      size_t new_value = msg.find("{new}");
+
+      // strips the prefix only if the title actually has it
+      auto strip_prefix = [&t](const std::string &prefix) {
+        return t.starts_with(prefix) ? t.substr(prefix.size()) : t;
+      };
 
       if (new_value != std::string::npos) {
         if (type == "twitch.title" || type == "kick.title") {
-          msg.replace(new_value, 5,
-                      t.substr(std::string("title changed to: ").size()));
+          msg.replace(new_value, 5, strip_prefix("title changed to: "));
         } else if (type == "twitch.game" || type == "kick.game") {
           if (t == "stopped playing a game") {
             msg.replace(new_value, 5, "*nothing*");
           } else {
-            msg.replace(new_value, 5,
-                        t.substr(std::string("now playing: ").size()));
+            msg.replace(new_value, 5, strip_prefix("now playing: "));
           }
         }
       }
@@ -52,29 +66,26 @@ namespace bot::data {
         ss << "(BTTV)";
       }
 
-      int new_value = msg.find("{new}");
+      size_t new_value = msg.find("{new}");
       if (new_value != std::string::npos) {
         std::string s = t;
 
         if (t.starts_with("added a new emote: ") ||
             t.starts_with("removed emote")) {
-          int st = s.find(": ") + 2;
-          s = s.substr(st, s.find(" (") - st);
+          s = between(t, ": ", " (");
         } else if (t.starts_with("renamed emote: ")) {
-          s = s.substr(s.find(" to ") + 4);
+          s = between(t, " to ");
         }
 
         msg.replace(new_value, 5, s);
       }
 
-      int old_value = msg.find("{old}");
+      size_t old_value = msg.find("{old}");
       if (old_value != std::string::npos) {
         if (t.contains(" (")) {
-          int st = t.find(" (") + 2;
-          msg.replace(old_value, 5, t.substr(st, t.size() - st - 1));
+          msg.replace(old_value, 5, between(t, " (", ")"));
         } else if (t.contains(" to ")) {
-          int st = t.find(": ") + 2;
-          msg.replace(old_value, 5, t.substr(st, t.find(" to ") - st));
+          msg.replace(old_value, 5, between(t, ": ", " to "));
         }
       }
     }
@@ -90,18 +101,18 @@ namespace bot::data {
         ss << "🛜";
       }
 
-      int msg_value = msg.find("{message}");
+      size_t msg_value = msg.find("{message}");
       if (msg_value != std::string::npos) msg.replace(msg_value, 9, item.title);
     }
 
     // setting a link
-    int link_value = msg.find("{link}");
+    size_t link_value = msg.find("{link}");
     if (link_value != std::string::npos && !item.link.empty()) {
       msg.replace(link_value, 6, item.link);
     }
 
     // setting an author
-    int author_value = msg.find("{author}");
+    size_t author_value = msg.find("{author}");
     if (author_value != std::string::npos && !item.author.empty()) {
       msg.replace(author_value, 8, item.author);
     }

@@ -459,7 +459,7 @@ int main(int argc, char *argv[]) {
         }
       }
 
-      if (items.size() >= max_events_per_announce) {
+      if (items.size() > max_events_per_announce) {
         chatbot->send_message(
             event.room_name,
             std::format("...and {} more announcements",

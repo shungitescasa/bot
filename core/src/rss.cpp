@@ -428,8 +428,10 @@ namespace bot {
           if (!new_items.empty()) {
             this->on_event_fn(e.get_type(), e.get_name(), new_items);
           }
-        } catch (std::runtime_error &e) {
-          this->logger.error(e.what());
+        } catch (std::exception &ex) {
+          this->logger.error(std::format("Failed to process event {}:{}: {}",
+                                         e.get_name(), e.get_type(),
+                                         ex.what()));
         }
       }
 
